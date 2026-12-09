@@ -24,6 +24,7 @@
 #include "Challenge.h"
 #include "VxEditor.h"
 #include "PvzpLib/VxLevelInit.h"
+#include "PvzpLib/PvzpCommon.h" // vx: Rand/RandRangeInt for spawn_logic.py
 
 namespace
 {
@@ -524,6 +525,34 @@ except BaseException:
 		Py_RETURN_NONE;
 	}
 
+	// vx: deterministic game RNG exposed to spawn_logic.py
+	PyObject* VxRand(PyObject*, PyObject* theArgs)
+	{
+		int aCount = 0;
+		if (!PyArg_ParseTuple(theArgs, "i", &aCount))
+			return nullptr;
+		if (aCount <= 0)
+		{
+			PyErr_SetString(PyExc_ValueError, "n must be > 0");
+			return nullptr;
+		}
+		return PyLong_FromLong(Rand(aCount));
+	}
+
+	PyObject* VxRandRange(PyObject*, PyObject* theArgs)
+	{
+		int aMin = 0;
+		int aMax = 0;
+		if (!PyArg_ParseTuple(theArgs, "ii", &aMin, &aMax))
+			return nullptr;
+		if (aMin > aMax)
+		{
+			PyErr_SetString(PyExc_ValueError, "min must be <= max");
+			return nullptr;
+		}
+		return PyLong_FromLong(RandRangeInt(aMin, aMax));
+	}
+
 	PyMethodDef gVxMethods[] = {
 		{"brk", VxBrk, METH_VARARGS, "Queue a vase break at (row, col)."},
 		{"brk_vase", VxBrkVase, METH_VARARGS, "Queue a break of the vase with the given id."},
@@ -538,6 +567,9 @@ except BaseException:
 		{"get_cards", VxGetCards, METH_NOARGS, "Return a list of dicts describing the dropped seed cards."},
 		{"get_vases", VxGetVases, METH_NOARGS, "Return a list of dicts describing the vases on the field."},
 		{"time", VxGetTime, METH_NOARGS, "Return the current level game time in seconds (frozen while paused)."},
+		// vx: spawn-decision randomness uses the game RNG so a fixed seed stays reproducible
+		{"rand", VxRand, METH_VARARGS, "Return a game-RNG integer in [0, n)."},
+		{"rand_range", VxRandRange, METH_VARARGS, "Return a game-RNG integer in [min, max]."},
 		{nullptr, nullptr, 0, nullptr},
 	};
 
@@ -1017,6 +1049,14 @@ namespace VX
 		VxInterruptThread();
 	}
 
+	// vx: expose script path setup to the main-thread spawn bridge
+	void SetupPythonPath()
+	{
+		if (gScriptsDir.empty())
+			VxResolveDirs();
+		VxSetupPythonPath();
+	}
+
 	std::wstring GetScriptsDir()
 	{
 		if (gScriptsDir.empty())
@@ -1062,6 +1102,7 @@ namespace VX
 {
 	void Init() {}
 	void Shutdown() {}
+	void SetupPythonPath() {}
 	void StartScripts(int, int) {}
 	void StopScripts() {}
 	void ProcessBoardQueue(Board*) {}

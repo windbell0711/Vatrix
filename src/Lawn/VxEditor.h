@@ -1,6 +1,8 @@
 #ifndef __VXEDITOR_H__
 #define __VXEDITOR_H__
 
+#include <string> // vx: VxEditorShowError API
+
 // vx: in-game Python code editor (Dear ImGui), docked as a right-side strip on world-6 levels
 
 namespace VX

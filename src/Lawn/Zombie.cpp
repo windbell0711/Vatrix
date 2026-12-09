@@ -10042,7 +10042,7 @@ void Zombie::BossBungeeSpawn()
     for (int i = 0; i < NUM_BOSS_BUNGEES; i++)
     {
         Zombie* aZombie = mBoard->AddZombieInRow(ZombieType::ZOMBIE_BUNGEE, 0, 0);
-        aZombie->PickBungeeZombieTarget(mTargetCol + i, SpawnLogic::GetBossConfig(mBoard).mUseBossBungeeScoring);
+        aZombie->PickBungeeZombieTarget(mTargetCol + i, SpawnLogic::GetBossConfig(mBoard).mUsePythonDecisions);
         aZombie->mAltitude = aZombie->mPosY - 30.0f;
         mFollowerZombieID[i] = mBoard->ZombieGetID(aZombie);
     }
@@ -10668,11 +10668,6 @@ void Zombie::PreloadZombieResources(ZombieType theZombieType)
         for (size_t i = 0; i < LENGTH(SpawnLogic::gBossZombieListV5); i++)
         {
             const ZombieDefinition& aDef = GetZombieDefinition(SpawnLogic::gBossZombieListV5[i]);
-            ReanimatorEnsureDefinitionLoaded(aDef.mReanimationType, true);
-        }
-        for (size_t i = 0; i < LENGTH(SpawnLogic::gBossZombieListV6); i++)
-        {
-            const ZombieDefinition& aDef = GetZombieDefinition(SpawnLogic::gBossZombieListV6[i]);
             ReanimatorEnsureDefinitionLoaded(aDef.mReanimationType, true);
         }
     }

@@ -28,6 +28,7 @@
 #include "VxScript.h"
 #include "VxEditor.h"
 #include "SpawnLogic.h"
+#include "VxSpawnScript.h"
 #include "LawnCommon.h"
 #include "System/Music.h"
 #include "System/SaveGame.h"
@@ -333,6 +334,7 @@ Board::~Board()
 	if (mApp->mBoard == this)
 	{
 		VX::StopScripts();
+		VxSpawnScript::EndBoard();
 	}
 }
 
@@ -467,6 +469,9 @@ bool Board::LoadGame(const std::string& theFileName)
 	if (!LawnLoadGame(this, theFileName))
 		return false;
 
+	// vx: a loaded 5-10/6-10 level still needs the spawn script callbacks
+	if (VxSpawnScript::IsLevelEnabled(this))
+		VxSpawnScript::BeginBoard(this);
 	LoadBackgroundImages();
 	mApp->ClearUpdateBacklog();
 	ResetFPSStats();
@@ -671,7 +676,8 @@ void Board::PutZombieInWave(ZombieType theZombieType, int theWaveNumber, ZombieP
 	{
 		mZombiesInWave[theWaveNumber][theZombiePicker->mZombieCount] = ZombieType::ZOMBIE_INVALID;
 	}
-	theZombiePicker->mZombiePoints -= GetZombieDefinition(theZombieType).mZombieValue;
+	// vx: 6-10 uses its own gravestone point costs; other levels keep mZombieValue
+	theZombiePicker->mZombiePoints -= SpawnLogic::GetWaveZombieCost(this, theZombieType);
 	theZombiePicker->mZombieTypeCount[theZombieType]++;
 	theZombiePicker->mAllWavesZombieTypeCount[theZombieType]++;
 }
@@ -819,7 +825,7 @@ void Board::PickZombieWaves()
 		}
 		else if (mLevel == 60) // vx: world 6-10 3x zombie points
 		{
-			aZombiePoints *= 2;
+			aZombiePoints *= 3;
 		}
 		else if (mApp->IsShovelLevel() || mApp->IsBungeeBlitzLevel() || mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_PORTAL_COMBAT || mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_INVISIGHOUL)
 		{
@@ -919,6 +925,8 @@ void Board::PickZombieWaves()
 		while (aZombiePoints > 0 && aZombiePicker.mZombieCount < MAX_ZOMBIES_IN_WAVE)
 		{
 			ZombieType aZombieType = PickZombieType(aZombiePoints, aWave, &aZombiePicker);
+			if (aZombieType == ZombieType::ZOMBIE_INVALID)
+				break;
 			PutZombieInWave(aZombieType, aWave, &aZombiePicker);
 		}
 	}
@@ -1268,8 +1276,8 @@ void Board::PickBackground()
 				AddGraveStones(4, 1, aLevelRNG);
 				AddGraveStones(5, 3, aLevelRNG);
 				AddGraveStones(6, 5, aLevelRNG);
-				AddGraveStones(7, 4, aLevelRNG);
-				AddGraveStones(8, 2, aLevelRNG);
+				AddGraveStones(7, 3, aLevelRNG);
+				AddGraveStones(8, 3, aLevelRNG);
 			}
 			else if (mLevel == 11 || mLevel == 12 || mLevel == 13)
 			{
@@ -1527,6 +1535,9 @@ void Board::InitLevel()
 	}
 	// 赋值当前关卡
 	mLevel = mApp->IsAdventureMode() ? mApp->mPlayerInfo->mLevel : 0;
+	// vx: 5-10/6-10 load the spawn script before wave composition is generated
+	if (VxSpawnScript::IsLevelEnabled(this))
+		VxSpawnScript::BeginBoard(this);
 	// 设定关卡背景
 	PickBackground();
 	// 设定关卡出怪
@@ -1889,6 +1900,8 @@ void Board::VxCreateScriptControls()
 // GOTY @Patoke: 0x40E6A0
 void Board::StartLevel()
 {
+	// vx: 5-10/6-10 use Python spawn decisions; no level-script worker runs here
+	bool aVxSpawnLevel = VxSpawnScript::IsLevelEnabled(this);
 	// vx: 6-5/6-10 are normal levels: no script console, and the editor closes on entry
 	if (!mApp->IsVxScriptLevel())
 	{
@@ -1896,7 +1909,8 @@ void Board::StartLevel()
 		VX::VxEditorClose();
 	}
 	// vx: run player scripts once the level actually starts (after the intro / Crazy Dave dialog)
-	if (VX::ConsumePendingScriptRun())
+	bool aVxPendingRun = VX::ConsumePendingScriptRun();
+	if (aVxPendingRun && !aVxSpawnLevel)
 	{
 		VX::VxEditorClearError(); // vx: a fresh run hides the previous run's error panel
 		// vx: world 6 Run/Submit: the script starts on the freshly restarted level
@@ -1917,7 +1931,7 @@ void Board::StartLevel()
 			mVxResCeImage = mApp->GetImage("Properties/VX_RES_CE.png");
 		}
 	}
-	else if (!mApp->IsVxScriptLevel())
+	else if (!mApp->IsVxScriptLevel() && !aVxSpawnLevel)
 	{
 		// vx: world 6 waits for the player to press Run/Submit; other levels keep auto-running
 		VX::StartScripts(mLevel, static_cast<int>(mApp->mGameMode));
@@ -2770,10 +2784,9 @@ bool Board::CanZombieSpawnOnLevel(ZombieType theZombieType, int theLevel)
 	// vx: world 6-10 roster
 	if (theLevel == 60)
 	{
-		return theZombieType == ZombieType::ZOMBIE_NORMAL || theZombieType == ZombieType::ZOMBIE_TRAFFIC_CONE ||
-			theZombieType == ZombieType::ZOMBIE_DOOR || theZombieType == ZombieType::ZOMBIE_POLEVAULTER ||
-			theZombieType == ZombieType::ZOMBIE_LADDER || theZombieType == ZombieType::ZOMBIE_JACK_IN_THE_BOX ||
-			theZombieType == ZombieType::ZOMBIE_DANCER;
+		return theZombieType == ZombieType::ZOMBIE_NORMAL || theZombieType == ZombieType::ZOMBIE_TRAFFIC_CONE || theZombieType == ZombieType::ZOMBIE_PAIL ||
+			theZombieType == ZombieType::ZOMBIE_POLEVAULTER || theZombieType == ZombieType::ZOMBIE_DOOR || theZombieType == ZombieType::ZOMBIE_LADDER ||
+			theZombieType == ZombieType::ZOMBIE_JACK_IN_THE_BOX || theZombieType == ZombieType::ZOMBIE_DANCER;
 	}
 
 	if (theLevel < aZombieDef.mStartingLevel || aZombieDef.mPickWeight == 0)

@@ -4,6 +4,7 @@
 // vx: Python scripting bridge for player scripts (_vx module)
 
 #include <vector>
+#include <string> // vx: used by GetScriptError/GetScriptsDir when Python is disabled
 
 class Board;
 
@@ -22,6 +23,8 @@ namespace VX
 
 	void Init();
 	void Shutdown();
+	// vx: add the game/user script dirs to sys.path for main-thread spawn callbacks
+	void SetupPythonPath();
 	void StartScripts(int theLevel, int theGameMode);
 	void StopScripts();
 	// vx: main thread feeds the script-visible game clock (seconds) every frame; pause freezes it
