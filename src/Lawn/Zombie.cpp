@@ -189,6 +189,8 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
     mZombiePhase = ZombiePhase::PHASE_ZOMBIE_NORMAL;
     mZombieHeight = ZombieHeight::HEIGHT_ZOMBIE_NORMAL;
     mPhaseCounter = 0;
+    mRiseFromGravePhase = ZombiePhase::PHASE_ZOMBIE_NORMAL;
+    mRiseFromGravePhaseCounter = 0;
     mHitUmbrella = false;
     mDroppedLoot = false;
     mRelatedZombieID = ZombieID::ZOMBIEID_NULL;
@@ -3090,7 +3092,9 @@ void Zombie::UpdateZombieRiseFromGrave()
 
     if (mPhaseCounter == 0)
     {
-        mZombiePhase = ZombiePhase::PHASE_ZOMBIE_NORMAL;
+        // vx: restore the special phase saved by RiseFromGrave
+        mZombiePhase = mRiseFromGravePhase;
+        mPhaseCounter = mRiseFromGravePhaseCounter;
 
         if (IsOnHighGround())
         {
@@ -8263,7 +8267,12 @@ void Zombie::SetRow(int theRow)
 
 void Zombie::RiseFromGrave(int theCol, int theRow)
 {
-    PVZP_ASSERT(mZombiePhase == ZombiePhase::PHASE_ZOMBIE_NORMAL);
+    // vx: special zombies keep their phase after rising (ladder/pole vaulter/jack/dancer)
+    if (mZombiePhase != ZombiePhase::PHASE_RISING_FROM_GRAVE)
+    {
+        mRiseFromGravePhase = mZombiePhase;
+        mRiseFromGravePhaseCounter = mPhaseCounter;
+    }
 
     mPosX = mBoard->GridToPixelX(theCol, mRow) - 25;
     mPosY = GetPosYBasedOnRow(theRow);

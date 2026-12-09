@@ -862,6 +862,8 @@ static void SyncZombieTailPortable(PortableSaveContext& theContext, Zombie& theZ
 	SyncEnumU32(theContext, theZombie.mMoweredReanimID);
 	theContext.SyncInt32(theZombie.mLastPortalX);
 	SyncEnumU32(theContext, theZombie.mZombatarHeadReanimID);
+	SyncEnum32(theContext, theZombie.mRiseFromGravePhase);
+	theContext.SyncInt32(theZombie.mRiseFromGravePhaseCounter);
 }
 
 static void SyncPlantTailPortable(PortableSaveContext& theContext, Plant& thePlant)

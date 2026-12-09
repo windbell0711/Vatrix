@@ -102,6 +102,8 @@ public:
     int32_t                         mZombieAge;
     ZombieHeight                    mZombieHeight;
     int32_t                         mPhaseCounter;
+    ZombiePhase                     mRiseFromGravePhase;       // vx: phase restored when a grave rise finishes
+    int32_t                         mRiseFromGravePhaseCounter; // vx: phase counter restored with it
     int32_t                         mFromWave;
     bool                            mDroppedLoot;
     int32_t                         mZombieFade;

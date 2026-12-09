@@ -333,7 +333,7 @@ unsigned int SeedChooserScreen::SeedNotRecommendedToPick(SeedType theSeedType)
 bool SeedChooserScreen::SeedNotAllowedToPick(SeedType theSeedType)
 {
 	// vx: 6-10 forbids Hypno
-	if (mApp->IsAdventureMode() && mBoard->mLevel == FINAL_LEVEL && theSeedType == SeedType::SEED_HYPNOSHROOM)
+	if (mApp->IsAdventureMode() && mBoard->mLevel == 60 && theSeedType == SeedType::SEED_HYPNOSHROOM)
 	{
 		return true;
 	}

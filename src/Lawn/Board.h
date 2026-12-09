@@ -289,6 +289,9 @@ public:
 	void							VxBreakVaseID(int theVaseID);
 	void							DisplayAdvice(std::string_view theAdvice, MessageStyle theMessageStyle, AdviceType theHelpIndex);
 	void							VxCreateScriptControls(); // vx: world-6 script control bar (also on game load)
+	bool							IsVxGraveOnlyLevel(); // vx: 6-10 night gravestone level
+	void							VxSpawnWaveZombiesFromGraves(); // vx: 6-10 zombies rise from gravestones
+	void							VxUpdateGraveOnlyLevelEnd(); // vx: 6-10 early win once the gravestones are cleared
 	void							StartLevel();
 	Plant*							AddPlant(int theGridX, int theGridY, SeedType theSeedType, SeedType theImitaterType = SeedType::SEED_NONE);
 	Projectile*						AddProjectile(int theX, int theY, int theRenderOrder, int theRow, ProjectileType theProjectileType);
@@ -335,7 +338,7 @@ public:
 	/*inline*/ bool					StageHasPool();
 	/*inline*/ bool					StageHas6Rows();
 	/*inline*/ bool					StageHasFog();
-	bool							StageHasRain(); // vx: rainy stages (stormy night, raining seeds, 6-10)
+	bool							StageHasRain(); // vx: rainy stages (stormy night, raining seeds)
 	/*inline*/ bool					StageIsDayWithoutPool();
 	/*inline*/ bool					StageIsDayWithPool();
 	bool							StageHasGraveStones();

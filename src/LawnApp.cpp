@@ -1862,7 +1862,7 @@ void LawnApp::CheckForGameEnd()
 		{
 			ShowAwardScreen(AwardType::AWARD_FORLEVEL, true);
 		}
-		else if (aLevel == FINAL_LEVEL)
+		else if (aLevel == 60)
 		{
 			// vx: 6-10 ends with the custom paper note
 			ShowAwardScreen(AwardType::AWARD_FORLEVEL, false, 4);
@@ -2684,8 +2684,8 @@ bool LawnApp::IsFinalBossLevel()
 	if (mGameMode == GameMode::GAMEMODE_CHALLENGE_FINAL_BOSS)
 		return true;
 
-	// vx: 6-10 is also a boss battle
-	return IsAdventureMode() && (mBoard->mLevel == 50 || mBoard->mLevel == FINAL_LEVEL);
+	// vx: 6-10 is a normal night level now, so only 5-10 keeps the boss fight
+	return IsAdventureMode() && mBoard->mLevel == 50;
 }
 
 bool LawnApp::IsChallengeWithoutSeedBank()

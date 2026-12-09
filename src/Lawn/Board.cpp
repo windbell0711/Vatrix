@@ -65,6 +65,8 @@ constexpr const int ZOMBIE_COUNTDOWN_RANGE = 600;
 constexpr const int ZOMBIE_COUNTDOWN_BEFORE_FLAG = 4500;
 constexpr const int ZOMBIE_COUNTDOWN_BEFORE_REPICK = 5499;
 constexpr const int ZOMBIE_COUNTDOWN_MIN = 400;
+// vx: 6-10 fixed gap between normal waves in ticks (100 ticks = 1 second; flag waves add the vanilla pause)
+constexpr const int VX_GRAVE_LEVEL_WAVE_INTERVAL = 1600;
 constexpr const int SUN_COUNTDOWN = 425;
 constexpr const int SUN_COUNTDOWN_RANGE = 275;
 constexpr const int SUN_COUNTDOWN_MAX = 950;
@@ -815,6 +817,10 @@ void Board::PickZombieWaves()
 		{
 			aZombiePoints *= 5;
 		}
+		else if (mLevel == 60) // vx: world 6-10 3x zombie points
+		{
+			aZombiePoints *= 2;
+		}
 		else if (mApp->IsShovelLevel() || mApp->IsBungeeBlitzLevel() || mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_PORTAL_COMBAT || mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_INVISIGHOUL)
 		{
 			aZombiePoints *= 2;
@@ -1023,9 +1029,9 @@ void Board::PickBackground()
 		{
 			mBackground = BackgroundType::BACKGROUND_4_FOG;
 		}
-		else if (mLevel == FINAL_LEVEL) // vx: world 6-10 boss fight on the fog field
+		else if (mLevel == 60) // vx: world 6-10 is a night gravestone level
 		{
-			mBackground = BackgroundType::BACKGROUND_4_FOG;
+			mBackground = BackgroundType::BACKGROUND_2_NIGHT;
 		}
 		else if (mApp->IsFinalBossLevel())
 		{
@@ -1257,6 +1263,14 @@ void Board::PickBackground()
 				AddGraveStones(7, 2, aLevelRNG);
 				AddGraveStones(8, 3, aLevelRNG);
 			}
+			else if (mLevel == 60) // vx: 6-10 starts with many gravestones, cols 4-8 only (15 total)
+			{
+				AddGraveStones(4, 1, aLevelRNG);
+				AddGraveStones(5, 3, aLevelRNG);
+				AddGraveStones(6, 5, aLevelRNG);
+				AddGraveStones(7, 4, aLevelRNG);
+				AddGraveStones(8, 2, aLevelRNG);
+			}
 			else if (mLevel == 11 || mLevel == 12 || mLevel == 13)
 			{
 				AddGraveStones(6, 1, aLevelRNG);
@@ -1366,6 +1380,11 @@ void Board::InitZombieWaves()
 	else if (mApp->IsSurvivalMode() && mChallenge->mSurvivalStage > 0)
 	{
 		mZombieCountDown = ZOMBIE_COUNTDOWN_RANGE;
+	}
+	else if (IsVxGraveOnlyLevel())
+	{
+		// vx: 6-10 starts its fixed 8-second wave timer with the level
+		mZombieCountDown = VX_GRAVE_LEVEL_WAVE_INTERVAL;
 	}
 	else
 	{
@@ -1532,8 +1551,8 @@ void Board::InitLevel()
 	}
 	else if (mApp->IsAdventureMode() && mLevel == 60)
 	{
-		// vx: 6-10 boss fight starts with extra sun
-		mSunMoney = 500;
+		// vx: 6-10 starts with extra sun
+		mSunMoney = 200;
 	}
 	else
 	{
@@ -2215,7 +2234,7 @@ void Board::FadeOutLevel()
 	if (aNeedSoundEffect)
 	{
 		mApp->mMusic->StopAllMusic();
-		if (mApp->IsAdventureMode() && (mLevel == 50 || mLevel == FINAL_LEVEL))
+		if (mApp->IsAdventureMode() && (mLevel == 50 || mLevel == 60))
 		{
 			mApp->PlayFoley(FoleyType::FOLEY_FINAL_FANFARE);
 		}
@@ -2746,6 +2765,15 @@ bool Board::CanZombieSpawnOnLevel(ZombieType theZombieType, int theLevel)
 			theZombieType == ZombieType::ZOMBIE_PAIL || theZombieType == ZombieType::ZOMBIE_DOLPHIN_RIDER ||
 			theZombieType == ZombieType::ZOMBIE_BALLOON || theZombieType == ZombieType::ZOMBIE_JACK_IN_THE_BOX ||
 			theZombieType == ZombieType::ZOMBIE_POGO;
+	}
+
+	// vx: world 6-10 roster
+	if (theLevel == 60)
+	{
+		return theZombieType == ZombieType::ZOMBIE_NORMAL || theZombieType == ZombieType::ZOMBIE_TRAFFIC_CONE ||
+			theZombieType == ZombieType::ZOMBIE_DOOR || theZombieType == ZombieType::ZOMBIE_POLEVAULTER ||
+			theZombieType == ZombieType::ZOMBIE_LADDER || theZombieType == ZombieType::ZOMBIE_JACK_IN_THE_BOX ||
+			theZombieType == ZombieType::ZOMBIE_DANCER;
 	}
 
 	if (theLevel < aZombieDef.mStartingLevel || aZombieDef.mPickWeight == 0)
@@ -5363,6 +5391,64 @@ void Board::SpawnZombiesFromGraves()
 	}
 }
 
+// vx: 6-10 only: a night level whose zombies come from the gravestones
+bool Board::IsVxGraveOnlyLevel()
+{
+	return mApp->IsAdventureMode() && mLevel == 60;
+}
+
+// vx: 6-10: every zombie of the wave rises from a distinct ready gravestone (stones are not consumed)
+void Board::VxSpawnWaveZombiesFromGraves()
+{
+	PVZP_ASSERT(mCurrentWave >= 0 && mCurrentWave < MAX_ZOMBIE_WAVES && mCurrentWave < mNumWaves);
+
+	GridItem* aStones[MAX_GRID_SIZE_X * MAX_GRID_SIZE_Y];
+	int aStoneCount = 0;
+	for (GridItem* aGridItem : mGridItems)
+	{
+		if (aGridItem->mDead || aGridItem->mGridItemType != GridItemType::GRIDITEM_GRAVESTONE || aGridItem->mGridItemCounter < 100)
+			continue;
+
+		aStones[aStoneCount++] = aGridItem;
+	}
+
+	for (int i = 0; i < MAX_ZOMBIES_IN_WAVE && aStoneCount > 0; i++)
+	{
+		ZombieType aZombieType = mZombiesInWave[mCurrentWave][i];
+		if (aZombieType == ZombieType::ZOMBIE_INVALID)
+			break;
+
+		int aPick = Rand(aStoneCount);
+		GridItem* aStone = aStones[aPick];
+		aStones[aPick] = aStones[--aStoneCount];
+
+		Zombie* aZombie = AddZombie(aZombieType, mCurrentWave);
+		if (aZombie == nullptr)
+			break;
+
+		aZombie->RiseFromGrave(aStone->mGridX, aStone->mGridY);
+	}
+}
+
+// vx: 6-10: once every gravestone is cleared nothing can spawn any more, so the level ends early
+void Board::VxUpdateGraveOnlyLevelEnd()
+{
+	if (!IsVxGraveOnlyLevel() || GetGraveStonesCount() > 0)
+		return;
+
+	if (mCurrentWave < mNumWaves)
+		mCurrentWave = mNumWaves;
+
+	// vx: with no zombie left to trigger the last-zombie award drop, drop the paper note here
+	if (!mLevelAwardSpawned && !mLevelComplete && mZombies.mSize == 0 && !AreEnemyZombiesOnScreen())
+	{
+		mLevelAwardSpawned = true;
+		mApp->mBoardResult = BoardResult::BOARDRESULT_WON;
+		mApp->PlayFoley(FoleyType::FOLEY_SPAWN_SUN);
+		AddCoin(400, 300, CoinType::COIN_NOTE, CoinMotion::COIN_MOTION_COIN);
+	}
+}
+
 int Board::TotalZombiesHealthInWave(int theWaveIndex)
 {
 	int aTotalHealth = 0;
@@ -5402,6 +5488,10 @@ void Board::SpawnZombieWave()
 			}
 		}
 	}
+	else if (IsVxGraveOnlyLevel())
+	{
+		VxSpawnWaveZombiesFromGraves();
+	}
 	else
 	{
 		PVZP_ASSERT(mCurrentWave >= 0 && mCurrentWave < MAX_ZOMBIE_WAVES && mCurrentWave < mNumWaves);
@@ -5425,7 +5515,8 @@ void Board::SpawnZombieWave()
 		}
 	}
 
-	if (mCurrentWave == mNumWaves - 1 && !mApp->IsContinuousChallenge())
+	// vx: 6-10 already rises every wave from gravestones, so skip the extra last-wave grave burst
+	if (mCurrentWave == mNumWaves - 1 && !mApp->IsContinuousChallenge() && !IsVxGraveOnlyLevel())
 	{
 		mRiseFromGraveCounter = 200;
 	}
@@ -5773,6 +5864,9 @@ void Board::UpdateZombieSpawning()
 	if (HasLevelAwardDropped())
 		return;
 
+	// vx: 6-10 ends as soon as every gravestone is cleared
+	VxUpdateGraveOnlyLevelEnd();
+
 	if (mRiseFromGraveCounter > 0)
 	{
 		mRiseFromGraveCounter--;
@@ -5850,12 +5944,14 @@ void Board::UpdateZombieSpawning()
 		return;
 	}
 
-	if (mZombieCountDown > 200 && mZombieCountDownStart - mZombieCountDown > 400 && TotalZombiesHealthInWave(mCurrentWave - 1) <= mZombieHealthToNextWave)
+	// vx: 6-10 keeps a fixed 8-second gap between normal waves, so no health-based early waves
+	if (!IsVxGraveOnlyLevel() && mZombieCountDown > 200 && mZombieCountDownStart - mZombieCountDown > 400 && TotalZombiesHealthInWave(mCurrentWave - 1) <= mZombieHealthToNextWave)
 	{
 		mZombieCountDown = 200;
 	}
 	if (mZombieCountDown == 5)
 	{
+		// vx: 6-10 keeps the vanilla flag-wave pause; normal gaps stay fixed at 8 seconds
 		if (IsFlagWave(mCurrentWave))
 		{
 			ClearAdviceImmediately();
@@ -5870,7 +5966,13 @@ void Board::UpdateZombieSpawning()
 		SpawnZombieWave();
 		mZombieHealthWaveStart = TotalZombiesHealthInWave(mCurrentWave - 1);
 
-		if (mCurrentWave == mNumWaves && mApp->IsSurvivalMode())
+		if (IsVxGraveOnlyLevel())
+		{
+			// vx: 6-10 resets to the fixed 8-second gap after every wave
+			mZombieHealthToNextWave = 0;
+			mZombieCountDown = VX_GRAVE_LEVEL_WAVE_INTERVAL;
+		}
+		else if (mCurrentWave == mNumWaves && mApp->IsSurvivalMode())
 		{
 			mZombieHealthToNextWave = 0;
 			mZombieCountDown = ZOMBIE_COUNTDOWN_BEFORE_REPICK + 1;
@@ -9335,9 +9437,6 @@ void Board::ProcessDeleteQueue()
 // GOTY @Patoke: 0x41EC10
 bool Board::HasConveyorBeltSeedBank()
 {
-	// vx: 6-10 is a selectable-seed boss fight, not a conveyor belt
-	if (mApp->IsAdventureMode() && mLevel == FINAL_LEVEL)
-		return false;
 	return
 		mApp->IsFinalBossLevel() || 
 		mApp->IsMiniBossLevel() || 
@@ -9471,17 +9570,12 @@ bool Board::StageHasZombieWalkInFromRight()
 
 bool Board::StageHasFog()
 {
-	// vx: 6-10 is a fog-field boss fight without the fog overlay
-	if (mApp->IsAdventureMode() && mLevel == FINAL_LEVEL)
-		return false;
 	return !mApp->IsStormyNightLevel() && mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_INVISIGHOUL && mBackground == BackgroundType::BACKGROUND_4_FOG;
 }
 
 bool Board::StageHasRain()
 {
-	// vx: 6-10 boss fight is rainy
-	return mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_RAINING_SEEDS || mApp->IsStormyNightLevel() ||
-		(mApp->IsAdventureMode() && mLevel == FINAL_LEVEL);
+	return mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_RAINING_SEEDS || mApp->IsStormyNightLevel();
 }
 
 // GOTY @Patoke: inlined 0x41E669

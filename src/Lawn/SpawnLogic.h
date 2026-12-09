@@ -68,7 +68,17 @@ namespace SpawnLogic
 	int								GetBossZombieCost(ZombieType theZombieType);
 	std::array<RowState, MAX_GRID_SIZE_Y>	GetRowStates(Board* theBoard);
 	int								ScoreBungeeSteal(Plant* thePlant, const std::array<RowState, MAX_GRID_SIZE_Y>& theRowStats);
+	// vx: per-level wave-composition hook; 6-10 uses its own picker (like the
+	// per-boss config) while every other level keeps the default logic
+	struct WaveSpawnConfig
+	{
+		ZombieType (*mPickWaveZombieType)(Board* theBoard, int theZombiePoints, int theWaveIndex, ZombiePicker* theZombiePicker);
+	};
+
 	ZombieType						PickWaveZombieType(Board* theBoard, int theZombiePoints, int theWaveIndex, ZombiePicker* theZombiePicker);
+	ZombieType						PickWaveZombieTypeDefault(Board* theBoard, int theZombiePoints, int theWaveIndex, ZombiePicker* theZombiePicker);
+	ZombieType						PickWaveZombieType6_10(Board* theBoard, int theZombiePoints, int theWaveIndex, ZombiePicker* theZombiePicker);
+	WaveSpawnConfig					GetWaveSpawnConfig(Board* theBoard);
 	BossTargetDecision				PickBossRVTarget(Board* theBoard);
 	int								PickBossStompRow(Board* theBoard, const intptr_t* theRowArray, int theRowCount);
 	int								PickBossBungeeCol(Board* theBoard);

@@ -20,7 +20,6 @@
  */
 
 #include "Board.h"
-#include "../GameConstants.h" // vx: FINAL_LEVEL for the world-6 hint offset
 #include "Challenge.h"
 #include "../LawnApp.h"
 #include "../Resources.h"
@@ -376,7 +375,7 @@ void MessageWidget::Draw(Graphics* g)
 	int aPosY = 596;
 	int aTextOffsetY = 0;
 	// vx: world-6 advice lifts above the script control bar (HINT +20 more, TALL +30)
-	bool aVxWorld6Hint = mApp->IsAdventureMode() && mApp->mBoard && mApp->mBoard->mLevel >= 51 && mApp->mBoard->mLevel <= FINAL_LEVEL;
+	bool aVxWorld6Hint = mApp->IsAdventureMode() && mApp->mBoard && mApp->mBoard->mLevel >= 51 && mApp->mBoard->mLevel <= 60;
 	int aRectHeight = 0;
 	int aMinAlpha = 255;
 	Color aColor(250, 250, 0, 255);

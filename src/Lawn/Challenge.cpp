@@ -71,7 +71,7 @@ int gZombieWaves[NUM_LEVELS] = {
 	10, 20, 20, 30, 20, 20, 30, 20, 30, 30,
 	10, 20, 10, 20, 20, 10, 20, 10, 20, 20,
 	10, 20, 20, 30, 20, 20, 30, 20, 30, 30,
-	20, 30, 20, 30, 20, 20, 30, 20, 30, 30, // vx: 6-5 (index 54) is a 2-flag level
+	20, 30, 20, 30, 20, 20, 30, 20, 30, 20, // vx: 6-5 (index 54) is a 2-flag level; 6-10 (index 59) is 20 waves
 };
 
 ZombieAllowedLevels gZombieAllowedLevels[NUM_ZOMBIE_TYPES] = {
@@ -386,7 +386,7 @@ void Challenge::InitLevel()
 		mChallengeStateCounter = 100;
 		mApp->PlayFoley(FOLEY_RAIN);
 	}
-	// vx: fixed starting belt (6-10 is a selectable-seed boss fight, not a conveyor)
+	// vx: 5-10 fixed starting belt
 	if (mApp->IsFinalBossLevel() && mBoard->HasConveyorBeltSeedBank())
 	{
 		mBoard->mSeedBank->AddSeed(SEED_CABBAGEPULT);

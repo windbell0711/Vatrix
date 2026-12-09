@@ -295,7 +295,7 @@ int PickRow(Board* theBoard, const std::array<RowState, MAX_GRID_SIZE_Y>& aRowSt
 }
 
 // vanilla: wave-composition picker moved from Board::PickZombieType
-ZombieType PickWaveZombieType(Board* theBoard, int theZombiePoints, int theWaveIndex, ZombiePicker* theZombiePicker)
+ZombieType PickWaveZombieTypeDefault(Board* theBoard, int theZombiePoints, int theWaveIndex, ZombiePicker* theZombiePicker)
 {
 	int aPickCount = 0;
 	PvzpWeightedArray aZombieWeightArray[ZombieType::NUM_ZOMBIE_TYPES];
@@ -381,6 +381,29 @@ ZombieType PickWaveZombieType(Board* theBoard, int theZombiePoints, int theWaveI
 	return (ZombieType)PvzpPickFromWeightedArray(aZombieWeightArray, aPickCount);
 }
 
+// vx: 6-10 wave-composition hook. Edit this function to customize 6-10 waves.
+// Called repeatedly while the wave has points left; return a zombie whose
+// mZombieValue fits theZombiePoints. theWaveIndex is 0-based; theZombiePicker
+// tracks the types already placed in this wave / all waves.
+// The body below is the default picker, so 6-10 works until you change it.
+ZombieType PickWaveZombieType6_10(Board* theBoard, int theZombiePoints, int theWaveIndex, ZombiePicker* theZombiePicker)
+{
+	return PickWaveZombieTypeDefault(theBoard, theZombiePoints, theWaveIndex, theZombiePicker);
+}
+
+// vx: pick the wave-composition variant per level, mirroring GetBossConfig
+WaveSpawnConfig GetWaveSpawnConfig(Board* theBoard)
+{
+	if (theBoard->mApp->IsAdventureMode() && theBoard->mLevel == 60)
+		return { PickWaveZombieType6_10 };
+
+	return { PickWaveZombieTypeDefault };
+}
+
+ZombieType PickWaveZombieType(Board* theBoard, int theZombiePoints, int theWaveIndex, ZombiePicker* theZombiePicker)
+{
+	return GetWaveSpawnConfig(theBoard).mPickWaveZombieType(theBoard, theZombiePoints, theWaveIndex, theZombiePicker);
+}
 
 // vx: zomboss ai
 
