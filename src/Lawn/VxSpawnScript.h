@@ -1,6 +1,8 @@
 #ifndef __VXSPAWNSCRIPT_H__
 #define __VXSPAWNSCRIPT_H__
 
+#include <vector>
+
 #include "../ConstEnums.h"
 
 class Board;
@@ -15,12 +17,19 @@ namespace SpawnLogic
 // vx: Python bridge for the 5-10 / 6-10 spawn-decision callbacks
 namespace VxSpawnScript
 {
+	struct WaveZombiePlan
+	{
+		ZombieType mType;
+		int mRow;
+		int mCol;
+	};
+
 	bool IsLevelEnabled(Board* theBoard);
 	void BeginBoard(Board* theBoard);
 	void EndBoard();
 	bool HasFailed();
 
-	bool PickWave(Board* theBoard, int theZombiePoints, int theWaveIndex, ZombieType& theOutType);
+	bool PickWavePlan(Board* theBoard, int theWaveIndex, int theZombiePoints, std::vector<WaveZombiePlan>& theOut);
 	bool PickBossSummon(Board* theBoard, int theZombieAge, int theSpawnPoints, SpawnLogic::BossSummonDecision& theOut);
 	bool PickBossFireball(Board* theBoard, SpawnLogic::BossFireballDecision& theOut);
 	bool PickBossRVTarget(Board* theBoard, SpawnLogic::BossTargetDecision& theOut);

@@ -179,6 +179,9 @@ public:
 	ParticleSystemID				mIceParticleID[MAX_GRID_SIZE_Y];
 	PvzpSmoothArray					mRowPickingArray[MAX_GRID_SIZE_Y];
 	ZombieType						mZombiesInWave[MAX_ZOMBIE_WAVES][MAX_ZOMBIES_IN_WAVE];
+	int32_t							mZombieGraveRows[MAX_ZOMBIE_WAVES][MAX_ZOMBIES_IN_WAVE];
+	int32_t							mZombieGraveCols[MAX_ZOMBIE_WAVES][MAX_ZOMBIES_IN_WAVE];
+	int32_t							mVxWaveToCompose;
 	bool							mZombieAllowed[100];
 	int32_t							mSunCountDown;
 	int32_t							mNumSunsFallen;
@@ -290,6 +293,7 @@ public:
 	void							DisplayAdvice(std::string_view theAdvice, MessageStyle theMessageStyle, AdviceType theHelpIndex);
 	void							VxCreateScriptControls(); // vx: world-6 script control bar (also on game load)
 	bool							IsVxGraveOnlyLevel(); // vx: 6-10 night gravestone level
+	bool							IsWaveCompositionDeferred(); // vx: Python wave plans are built at spawn time
 	void							VxSpawnWaveZombiesFromGraves(); // vx: 6-10 zombies rise from gravestones
 	void							VxUpdateGraveOnlyLevelEnd(); // vx: 6-10 early win once the gravestones are cleared
 	void							StartLevel();
@@ -390,6 +394,7 @@ public:
 	/*inline*/ Zombie*				AddZombieInRow(ZombieType theZombieType, int theRow, int theFromWave);
 	/*inline*/ bool					IsPoolSquare(int theGridX, int theGridY);
 	void							PickZombieWaves();
+	void							PickZombieWave(int theWave);
 	void							StopAllZombieSounds();
 	/*inline*/ bool					HasLevelAwardDropped();
 	void							UpdateProgressMeter();

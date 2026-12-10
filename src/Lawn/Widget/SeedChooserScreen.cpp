@@ -580,6 +580,12 @@ bool SeedChooserScreen::DisplayRepickWarningDialog(const char* theMessage)
 
 bool SeedChooserScreen::FlyersAreComming()
 {
+	// vx: deferred wave plans are not composed yet; use the level roster instead
+	if (mBoard->IsWaveCompositionDeferred())
+	{
+		return mBoard->mZombieAllowed[ZOMBIE_BALLOON];
+	}
+
 	for (int aWave = 0; aWave < mBoard->mNumWaves; aWave++)
 	{
 		for (int anIndex = 0; anIndex < MAX_ZOMBIES_IN_WAVE; anIndex++)

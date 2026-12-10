@@ -1,4 +1,4 @@
-import _vx
+import _vx  # type: ignore
 from dataclasses import dataclass
 from typing import Literal, Optional
 
@@ -69,6 +69,24 @@ class Vase:
         _vx.slp(delay)
 
 
+@dataclass(frozen=True)
+class Grave:
+    """Snapshot of a gravestone; row/col are 1-based."""
+    row: int
+    col: int
+    ready: bool
+
+
+@dataclass(frozen=True)
+class Ctx:
+    level: int
+    row_count: int
+    col_count: int
+    zombies: list[Zombie]
+    plants: list[Plant]
+    graves: list[Grave]
+
+
 # ===== get snapshot functions =====
 
 def get_zombies() -> list[Zombie]:
@@ -90,6 +108,54 @@ def get_vases() -> list[Vase]:
     """Return the vases on the field as a list of Vase dataclasses."""
     return [Vase(id=v["id"], row=v["row"] + 1, col=v["col"] + 1, transparent=v["transparent"],
                  vase_typ=v["vase_typ"], content_typ=v["content_typ"]) for v in _vx.get_vases()]
+
+def make_ctx(raw: dict) -> Ctx:
+    zombies = [
+        Zombie(
+            id=z["id"],
+            typ=z["typ"] + 100,
+            row=z["row"] + 1,
+            col=z["col"] + 1,
+            x=z["x"],
+            v=z["v"],
+            age=z["age"],
+            hp=z["hp"],
+            hp_max=z["hp_max"],
+            helm=z["helm"],
+            helm_max=z["helm_max"],
+            slow=z["slow"],
+        )
+        for z in raw["zombies"]
+    ]
+    plants = [
+        Plant(
+            id=p["id"],
+            typ=p["typ"],
+            row=p["row"] + 1,
+            col=p["col"] + 1,
+            age=p["age"],
+            hp=p["hp"],
+            hp_max=p["hp_max"],
+            asleep=p["asleep"],
+        )
+        for p in raw["plants"]
+    ]
+    graves = [
+        Grave(
+            row=g["row"] + 1,
+            col=g["col"] + 1,
+            ready=g["ready"],
+        )
+        for g in raw["graves"]
+    ]
+    return Ctx(
+        level=raw["level"],
+        row_count=raw["row_count"],
+        col_count=raw["col_count"],
+        zombies=zombies,
+        plants=plants,
+        graves=graves,
+    )
 
 
 # ===== time control =====

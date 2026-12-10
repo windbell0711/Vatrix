@@ -60,7 +60,7 @@ namespace SpawnLogic
 	struct WaveSpawnConfig
 	{
 		ZombieType (*mPickWaveZombieType)(Board* theBoard, int theZombiePoints, int theWaveIndex, ZombiePicker* theZombiePicker);
-		bool mUsePythonDecisions;
+		bool mComposeAtSpawn; // vx: defer composition until the wave actually spawns
 	};
 
 	ZombieType						PickWaveZombieType(Board* theBoard, int theZombiePoints, int theWaveIndex, ZombiePicker* theZombiePicker);

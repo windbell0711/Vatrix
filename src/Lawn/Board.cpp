@@ -89,6 +89,15 @@ Board::Board(LawnApp* theApp)
 	mCoins.DataArrayInitialize(1024U, "coins");
 	mLawnMowers.DataArrayInitialize(32U, "lawnmowers");
 	mGridItems.DataArrayInitialize(128U, "griditems");
+	mVxWaveToCompose = -1;
+	for (int i = 0; i < MAX_ZOMBIE_WAVES; i++)
+	{
+		for (int j = 0; j < MAX_ZOMBIES_IN_WAVE; j++)
+		{
+			mZombieGraveRows[i][j] = -1;
+			mZombieGraveCols[i][j] = -1;
+		}
+	}
 	PvzpHesitationTrace("board dataarrays");
 
 	mApp->mEffectSystem->EffectSystemFreeAll();
@@ -735,24 +744,75 @@ void Board::PickZombieWaves()
 			mNumWaves = 40;
 	}
 
+	PVZP_ASSERT(mNumWaves <= MAX_ZOMBIE_WAVES);
+
+	// vx: deferred wave plans start empty and are composed by SpawnZombieWave
+	if (mVxWaveToCompose < 0 && IsWaveCompositionDeferred())
+	{
+		for (int aWave = 0; aWave < mNumWaves; aWave++)
+		{
+			mZombiesInWave[aWave][0] = ZombieType::ZOMBIE_INVALID;
+			for (int i = 0; i < MAX_ZOMBIES_IN_WAVE; i++)
+			{
+				mZombieGraveRows[aWave][i] = -1;
+				mZombieGraveCols[aWave][i] = -1;
+			}
+		}
+		return;
+	}
+
 	// ====================================================================================================
 	// ▲ 一些准备工作
 	// ====================================================================================================
 	ZombiePicker aZombiePicker;
 	ZombiePickerInit(&aZombiePicker);
 	ZombieType aIntroZombieType = GetIntroducedZombieType();
-	PVZP_ASSERT(mNumWaves <= MAX_ZOMBIE_WAVES);
+	int aFirstWave = mVxWaveToCompose >= 0 ? mVxWaveToCompose : 0;
+	int aLastWave = mVxWaveToCompose >= 0 ? std::min(mNumWaves, mVxWaveToCompose + 1) : mNumWaves;
 
 	// ====================================================================================================
 	// ▲ 遍历每一波并填充每波的出怪列表
 	// ====================================================================================================
-	for (int aWave = 0; aWave < mNumWaves; aWave++)
+	for (int aWave = aFirstWave; aWave < aLastWave; aWave++)
 	{
 		ZombiePickerInitForWave(&aZombiePicker);
 		mZombiesInWave[aWave][0] = ZombieType::ZOMBIE_INVALID;
+		for (int i = 0; i < MAX_ZOMBIES_IN_WAVE; i++)
+		{
+			mZombieGraveRows[aWave][i] = -1;
+			mZombieGraveCols[aWave][i] = -1;
+		}
 
 		bool aIsFlagWave = IsFlagWave(aWave);
 		bool aIsFinalWave = aWave == mNumWaves - 1;
+
+		if (IsWaveCompositionDeferred())
+		{
+			int aPoints;
+			if (mApp->IsAdventureMode() && mApp->HasFinishedAdventure() && mLevel != 5)
+				aPoints = aWave * 2 / 5 + 1;
+			else
+				aPoints = aWave / 3 + 1;
+			if (aIsFlagWave)
+				aPoints = static_cast<int>(aPoints * 2.5f);
+			if (mLevel == 60)
+				aPoints *= 3;
+
+			std::vector<VxSpawnScript::WaveZombiePlan> aPlan;
+			if (VxSpawnScript::PickWavePlan(this, aWave, aPoints, aPlan))
+			{
+				int aCount = std::min(static_cast<int>(aPlan.size()), MAX_ZOMBIES_IN_WAVE);
+				for (int i = 0; i < aCount; i++)
+				{
+					mZombiesInWave[aWave][i] = aPlan[i].mType;
+					mZombieGraveRows[aWave][i] = aPlan[i].mRow;
+					mZombieGraveCols[aWave][i] = aPlan[i].mCol;
+				}
+				if (aCount < MAX_ZOMBIES_IN_WAVE)
+					mZombiesInWave[aWave][aCount] = ZombieType::ZOMBIE_INVALID;
+			}
+			continue;
+		}
 
 		if (mApp->IsBungeeBlitzLevel() && aIsFlagWave)
 		{
@@ -930,6 +990,14 @@ void Board::PickZombieWaves()
 			PutZombieInWave(aZombieType, aWave, &aZombiePicker);
 		}
 	}
+}
+
+// vx: compose exactly one wave at spawn time (6-10 Python plans)
+void Board::PickZombieWave(int theWave)
+{
+	mVxWaveToCompose = theWave;
+	PickZombieWaves();
+	mVxWaveToCompose = -1;
 }
 
 int Board::GetLevelRandSeed()
@@ -1375,8 +1443,10 @@ void Board::InitZombieWaves()
 	{
 		mChallenge->InitZombieWaves();
 	}
+	mVxWaveToCompose = -1;
 	PickZombieWaves();
-	PVZP_ASSERT(IsZombieWaveDistributionOk());
+	if (!IsWaveCompositionDeferred())
+		PVZP_ASSERT(IsZombieWaveDistributionOk());
 
 	mCurrentWave = 0;
 	mTotalSpawnedWaves = 0;
@@ -5404,6 +5474,11 @@ void Board::SpawnZombiesFromGraves()
 	}
 }
 
+bool Board::IsWaveCompositionDeferred()
+{
+	return SpawnLogic::GetWaveSpawnConfig(this).mComposeAtSpawn;
+}
+
 // vx: 6-10 only: a night level whose zombies come from the gravestones
 bool Board::IsVxGraveOnlyLevel()
 {
@@ -5431,7 +5506,23 @@ void Board::VxSpawnWaveZombiesFromGraves()
 		if (aZombieType == ZombieType::ZOMBIE_INVALID)
 			break;
 
-		int aPick = Rand(aStoneCount);
+		int aPick = -1;
+		int aPlanX = mZombieGraveCols[mCurrentWave][i];
+		int aPlanY = mZombieGraveRows[mCurrentWave][i];
+		if (aPlanX >= 0 && aPlanY >= 0)
+		{
+			for (int j = 0; j < aStoneCount; j++)
+			{
+				if (aStones[j]->mGridX == aPlanX && aStones[j]->mGridY == aPlanY)
+				{
+					aPick = j;
+					break;
+				}
+			}
+		}
+		// vx: the planned stone may have been removed since composition; use any ready one
+		if (aPick < 0)
+			aPick = Rand(aStoneCount);
 		GridItem* aStone = aStones[aPick];
 		aStones[aPick] = aStones[--aStoneCount];
 
@@ -5481,6 +5572,9 @@ int Board::TotalZombiesHealthInWave(int theWaveIndex)
 void Board::SpawnZombieWave()
 {
 	mChallenge->SpawnZombieWave();
+	// vx: compose this wave now so Python sees the live board
+	if (IsWaveCompositionDeferred() && mCurrentWave >= 0 && mCurrentWave < mNumWaves)
+		PickZombieWave(mCurrentWave);
 	if (mApp->IsBungeeBlitzLevel())
 	{
 		BungeeDropGrid aBungeeDropGrid;

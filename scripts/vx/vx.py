@@ -1,4 +1,4 @@
-import _vx
+import _vx  # type: ignore
 from .basic import *
 
 # ===== actions =====

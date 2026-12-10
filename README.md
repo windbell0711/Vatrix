@@ -33,6 +33,10 @@
 
 每关载入对应的关卡脚本：`scripts/script_adventure_<世界>_<关号>.py`（如 6-1 对应 `scripts/script_adventure_6_1.py`），Dave 开场对话结束后启动。脚本顶层异常会写入 `scripts/vx_script.log`，不影响游戏继续。
 
+5-10 与 6-10 的出怪/僵王决策由 C++ 直接加载 `scripts/spawn_adventure_5_10.py` 和 `scripts/spawn_adventure_6_10.py`；玩家文件不存在时使用 `scripts/answers/` 下的默认脚本，`scripts/templates/` 下是可直接复制修改的模板。修改后重开关卡即可生效。
+
+6-10 的 `wave_pick(ctx, wave, wave_count, points, pool, costs, is_flag_wave, is_final_wave)` 每波只在出怪前调用一次，返回整波计划 `[(typ, row, col), ...]`：`typ` 用 `zt.*`，`row/col` 是该僵尸使用的墓碑坐标（从 1 开始，来自 `ctx.graves` 中 `ready=True` 的墓碑）。C++ 会校验类型、墓碑、重复坐标与点数总和；返回 `None` 或 `[]` 表示本波不出怪。旗帜波是否加入 `zt.flg` 由脚本决定。
+
 世界 6（6-1~6-10）改为玩家驱动：进入关卡后脚本不会自动运行，画面下方的 **Open / Reset / Run / Submit** 按钮控制流程。点击 **Open** 打开游戏内编辑器（窗口右侧延伸 250px，变为 1050x600），可直接编写/修改当前关脚本（首次打开时优先用 scripts/templates/ 下同名文件初始化，无则新建空文件）；**Run** 为试玩（保存并重开本关，胜利不推进存档、不发奖励，编辑器保持原有开合状态），**Reset** 为换用新种子重开本关并等待再次点击 **Run**，**Submit** 为正式通关（胜利后推进存档并发奖）。编辑器面板内有 保存/运行/关闭，运行前自动保存到 `scripts/script_adventure_<世界>_<关号>.py`；若该文件在外部（VSCode/PyCharm）被修改而编辑器缓冲也有改动，会弹出覆盖/重新加载选择。
 
 ### vx 包

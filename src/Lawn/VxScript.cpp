@@ -24,7 +24,7 @@
 #include "Challenge.h"
 #include "VxEditor.h"
 #include "PvzpLib/VxLevelInit.h"
-#include "PvzpLib/PvzpCommon.h" // vx: Rand/RandRangeInt for spawn_logic.py
+#include "PvzpLib/PvzpCommon.h" // vx: Rand/RandRangeInt for Python spawn scripts
 
 namespace
 {
@@ -525,7 +525,7 @@ except BaseException:
 		Py_RETURN_NONE;
 	}
 
-	// vx: deterministic game RNG exposed to spawn_logic.py
+	// vx: deterministic game RNG exposed to Python spawn scripts
 	PyObject* VxRand(PyObject*, PyObject* theArgs)
 	{
 		int aCount = 0;

@@ -208,12 +208,8 @@ WaveSpawnConfig GetWaveSpawnConfig(Board* theBoard)
 ZombieType PickWaveZombieType(Board* theBoard, int theZombiePoints, int theWaveIndex, ZombiePicker* theZombiePicker)
 {
 	WaveSpawnConfig aConfig = GetWaveSpawnConfig(theBoard);
-	if (aConfig.mUsePythonDecisions)
-	{
-		ZombieType aType = ZombieType::ZOMBIE_INVALID;
-		VxSpawnScript::PickWave(theBoard, theZombiePoints, theWaveIndex, aType);
-		return aType;
-	}
+	if (!aConfig.mPickWaveZombieType)
+		return ZombieType::ZOMBIE_INVALID;
 	return aConfig.mPickWaveZombieType(theBoard, theZombiePoints, theWaveIndex, theZombiePicker);
 }
 

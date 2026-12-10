@@ -1,23 +1,36 @@
-"""Player-editable spawn decisions for 5-10 and 6-10.
+"""Default boss decisions for adventure 5-10.
 
-5-10 uses boss_summon / boss_fireball / boss_rv_target / boss_bungee_col /
-boss_bungee_target. 6-10 uses wave_pick. Rows, columns and waves are 1-based;
-row_allowed[r - 1] lists the zombie types allowed on row r. Zombie types use
-zt.*, plant and seed-bank types use pt.*. Use _vx.rand / _vx.rand_range for
-random choices so a fixed game seed stays reproducible.
+This script is evaluated directly by C++ when scripts/spawn_adventure_5_10.py
+is absent. Copy scripts/templates/spawn_adventure_5_10.py to the scripts root
+to customize it. The helpers below are local to this script.
 """
 
-import _vx
+import _vx  # type: ignore
 
-from .name import pt, zt
-from .spawn import Ctx
+from vx.basic import Ctx
+from vx.name import pt, zt
 
 
-def _sign(value: int) -> int:
+def sign(value: int) -> int:
+    """Return -1, 0 or 1 for a comparison result."""
     return (value > 0) - (value < 0)
 
 
-def _row_stats(ctx: Ctx) -> list[dict]:
+def random_choice_if(items, predicate, fallback):
+    """Return a random item that satisfies predicate, or fallback."""
+    filtered = [item for item in items if predicate(item)]
+    if not filtered:
+        return fallback
+    return filtered[_vx.rand_range(0, len(filtered) - 1)]
+
+
+def row_allows(row_allowed: list[list[int]], row: int, typ: int) -> bool:
+    """Return whether typ may appear on row (1-based)."""
+    return 1 <= row <= len(row_allowed) and typ in row_allowed[row - 1]
+
+
+def row_stats(ctx: Ctx) -> list[dict]:
+    """Summarize plants and live zombies per row."""
     stats = [
         {
             "plant_count": 0,
@@ -66,7 +79,8 @@ def _row_stats(ctx: Ctx) -> list[dict]:
     return stats
 
 
-def _pick_row(ctx: Ctx, stats: list[dict], compare, allow) -> int | None:
+def pick_row(ctx: Ctx, stats: list[dict], compare, allow) -> int | None:
+    """Pick a row by a comparison callback, breaking ties with _vx.rand."""
     best_row = None
     tie_count = 0
     for row in range(1, ctx.row_count + 1):
@@ -87,18 +101,8 @@ def _pick_row(ctx: Ctx, stats: list[dict], compare, allow) -> int | None:
     return best_row
 
 
-def _random_choice_if(items, predicate, fallback):
-    filtered = [item for item in items if predicate(item)]
-    if not filtered:
-        return fallback
-    return filtered[_vx.rand_range(0, len(filtered) - 1)]
-
-
-def _row_allows(row_allowed: list[list[int]], row: int, typ: int) -> bool:
-    return 1 <= row <= len(row_allowed) and typ in row_allowed[row - 1]
-
-
-def _score_bungee_steal(plant, stats: list[dict]) -> int:
+def score_bungee_steal(plant, stats: list[dict]) -> int:
+    """Score how valuable a bungee steal of this plant is."""
     stat = stats[plant.row - 1]
     is_pult = plant.typ in (pt.cab, pt.ker, pt.mel, pt.win)
     score = 0
@@ -117,62 +121,52 @@ def _score_bungee_steal(plant, stats: list[dict]) -> int:
     return score
 
 
-def wave_pick(ctx: Ctx, wave: int, wave_count: int, points: int,
-              pool: list[int], costs: dict[int, int]) -> int | None:
-    if ctx.level != 60 or points <= 0:
-        return None
-    for typ in reversed(pool):
-        if costs[typ] < points:
-            return typ
-    return zt.zom
-
-
 def boss_summon(ctx: Ctx, age: int, points: int, pool: list[int],
                 costs: dict[int, int], row_allowed: list[list[int]]) -> tuple[int, int | None]:
-    stats = _row_stats(ctx)
+    stats = row_stats(ctx)
 
     if age < 3500:
         typ = zt.zom
-        row = _pick_row(
+        row = pick_row(
             ctx,
             stats,
-            lambda a, b: _sign(b["pult_count"] - a["pult_count"]),
+            lambda a, b: sign(b["pult_count"] - a["pult_count"]),
             lambda row, stat: True,
         )
     elif age < 8000:
         typ = zt.con
-        row = _pick_row(
+        row = pick_row(
             ctx,
             stats,
-            lambda a, b: _sign(b["toughness"] - a["toughness"]),
+            lambda a, b: sign(b["toughness"] - a["toughness"]),
             lambda row, stat: stat["zombie_count"] <= 1,
         )
     elif age < 12500:
         typ = zt.bkt
-        row = _pick_row(
+        row = pick_row(
             ctx,
             stats,
-            lambda a, b: _sign((a["zombie_count"] * 5 - a["toughness"]) -
+            lambda a, b: sign((a["zombie_count"] * 5 - a["toughness"]) -
                                (b["zombie_count"] * 5 - b["toughness"])),
             lambda row, stat: stat["zombie_count"] <= 3,
         )
     elif points <= 8:
-        row = _pick_row(
+        row = pick_row(
             ctx,
             stats,
-            lambda a, b: _sign(b["toughness"] - a["toughness"]),
+            lambda a, b: sign(b["toughness"] - a["toughness"]),
             lambda row, stat: True,
         )
-        typ = _random_choice_if(
+        typ = random_choice_if(
             [zt.zom, zt.dor, zt.pap],
-            lambda t: costs[t] <= points and _row_allows(row_allowed, row, t),
+            lambda t: costs[t] <= points and row_allows(row_allowed, row, t),
             zt.zom,
         )
     else:
-        row = _pick_row(
+        row = pick_row(
             ctx,
             stats,
-            lambda a, b: _sign(b["toughness"] - a["toughness"]),
+            lambda a, b: sign(b["toughness"] - a["toughness"]),
             lambda row, stat: stat["zombie_count"] <= 1,
         )
         if row is None:
@@ -188,10 +182,10 @@ def boss_summon(ctx: Ctx, age: int, points: int, pool: list[int],
         else:
             tactic = [zt.ftb, zt.jac, zt.ggt, zt.pol]
 
-        typ = _random_choice_if(
+        typ = random_choice_if(
             tactic,
             lambda t: costs[t] <= points
-            and _row_allows(row_allowed, row, t)
+            and row_allows(row_allowed, row, t)
             and not (stat["car_count"] > 0 and t == zt.zbn)
             and not (stat["gargantuar_count"] > 0 and t == zt.ggt)
             and not (stat["zombie_count"] == 0 and t == zt.jac),
@@ -204,11 +198,11 @@ def boss_summon(ctx: Ctx, age: int, points: int, pool: list[int],
 
 
 def boss_fireball(ctx: Ctx, seed_bank: list[int]) -> tuple[int, bool]:
-    stats = _row_stats(ctx)
-    row = _pick_row(
+    stats = row_stats(ctx)
+    row = pick_row(
         ctx,
         stats,
-        lambda a, b: _sign((a["toughness"] - a["zombie_count"] * 5) -
+        lambda a, b: sign((a["toughness"] - a["zombie_count"] * 5) -
                            (b["toughness"] - b["zombie_count"] * 5)),
         lambda row, stat: True,
     )
@@ -218,7 +212,7 @@ def boss_fireball(ctx: Ctx, seed_bank: list[int]) -> tuple[int, bool]:
 
 
 def boss_rv_target(ctx: Ctx) -> tuple[int, int]:
-    stats = _row_stats(ctx)
+    stats = row_stats(ctx)
     best_row = None
     best_col = None
     best_score = 0
@@ -257,7 +251,7 @@ def boss_rv_target(ctx: Ctx) -> tuple[int, int]:
 
 
 def boss_bungee_col(ctx: Ctx) -> int:
-    stats = _row_stats(ctx)
+    stats = row_stats(ctx)
     best_col = None
     best_score = 0
 
@@ -268,7 +262,7 @@ def boss_bungee_col(ctx: Ctx) -> int:
             for plant in ctx.plants:
                 if plant.col != col + i:
                     continue
-                col_best = max(col_best, _score_bungee_steal(plant, stats))
+                col_best = max(col_best, score_bungee_steal(plant, stats))
             block_score += col_best
         if best_col is None or block_score > best_score:
             best_col = col
@@ -280,7 +274,7 @@ def boss_bungee_col(ctx: Ctx) -> int:
 def boss_bungee_target(ctx: Ctx, column: int, allow_sunflower: bool,
                        blocked_cells: list[tuple[int, int]],
                        targeted_cells: list[tuple[int, int]]) -> tuple[int, int] | None:
-    stats = _row_stats(ctx)
+    stats = row_stats(ctx)
     blocked = set(blocked_cells)
     targeted = set(targeted_cells)
     best = None
@@ -300,7 +294,7 @@ def boss_bungee_target(ctx: Ctx, column: int, allow_sunflower: bool,
                     continue
                 if plant.typ in (pt.gra, pt.pao):
                     continue
-                best_plant_score = max(best_plant_score, _score_bungee_steal(plant, stats))
+                best_plant_score = max(best_plant_score, score_bungee_steal(plant, stats))
             if best_plant_score < 0:
                 continue
             cell_score = best_plant_score

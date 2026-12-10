@@ -352,16 +352,30 @@ void CutScene::PreloadResources()
 	PerfTimer aTimer;
 	aTimer.Start();
 
-	for (int aWave = 0; aWave < mBoard->mNumWaves; aWave++)
+	// vx: deferred levels have no precomputed wave list; preload every allowed zombie
+	if (mBoard->IsWaveCompositionDeferred())
 	{
-		for (int aZombieIndex = 0; aZombieIndex < MAX_ZOMBIES_IN_WAVE; aZombieIndex++)
+		for (ZombieType aZombieType = ZombieType::ZOMBIE_NORMAL; aZombieType < ZombieType::NUM_ZOMBIE_TYPES; aZombieType = static_cast<ZombieType>(static_cast<int>(aZombieType) + 1))
 		{
-			ZombieType aZombieType = mBoard->mZombiesInWave[aWave][aZombieIndex];
-			if (aZombieType == ZombieType::ZOMBIE_INVALID)
+			if (mBoard->mZombieAllowed[aZombieType])
 			{
-				break;
+				Zombie::PreloadZombieResources(aZombieType);
 			}
-			Zombie::PreloadZombieResources(aZombieType);
+		}
+	}
+	else
+	{
+		for (int aWave = 0; aWave < mBoard->mNumWaves; aWave++)
+		{
+			for (int aZombieIndex = 0; aZombieIndex < MAX_ZOMBIES_IN_WAVE; aZombieIndex++)
+			{
+				ZombieType aZombieType = mBoard->mZombiesInWave[aWave][aZombieIndex];
+				if (aZombieType == ZombieType::ZOMBIE_INVALID)
+				{
+					break;
+				}
+				Zombie::PreloadZombieResources(aZombieType);
+			}
 		}
 	}
 
@@ -521,39 +535,57 @@ void CutScene::PlaceStreetZombies()
 	int aZombieTypeCount[ZombieType::NUM_ZOMBIE_TYPES] = { 0 };
 	PVZP_ASSERT(mBoard->mNumWaves <= MAX_ZOMBIE_WAVES);
 
-	for (int aWave = 0; aWave < mBoard->mNumWaves; aWave++)
+	// vx: deferred levels have no precomputed waves; preview every allowed zombie once
+	if (mBoard->IsWaveCompositionDeferred())
 	{
-		for (int aZombieIndex = 0; aZombieIndex < MAX_ZOMBIES_IN_WAVE; aZombieIndex++)
+		for (ZombieType aZombieType = ZombieType::ZOMBIE_NORMAL; aZombieType < ZombieType::NUM_ZOMBIE_TYPES; aZombieType = static_cast<ZombieType>(static_cast<int>(aZombieType) + 1))
 		{
-			ZombieType aZombieType = mBoard->mZombiesInWave[aWave][aZombieIndex];
-			if (aZombieType == ZombieType::ZOMBIE_INVALID)
-			{
-				break;
-			}
-
-			// aZombieValueTotal += GetZombieDefinition(aZombieType).mZombieValue;
-			// (void)aZombieValueTotal; // Unused
-
-			if (aZombieType == ZombieType::ZOMBIE_FLAG)
-			{
-				continue;
-			}
-			if (aZombieType == ZombieType::ZOMBIE_YETI && !mApp->IsStormyNightLevel())
-			{
-				continue;
-			}
-			if (aZombieType == ZombieType::ZOMBIE_BOBSLED && mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_BOBSLED_BONANZA)
+			if (!mBoard->mZombieAllowed[aZombieType])
 			{
 				continue;
 			}
 
 			PVZP_ASSERT(aZombieType >= 0 && aZombieType < ZombieType::NUM_ZOMBIE_TYPES);
-
 			++aZombieTypeCount[aZombieType];
 			++aTotalZombieCount;
-			if (aZombieType == ZombieType::ZOMBIE_BUNGEE || aZombieType == ZombieType::ZOMBIE_BOBSLED)
+		}
+	}
+	else
+	{
+		for (int aWave = 0; aWave < mBoard->mNumWaves; aWave++)
+		{
+			for (int aZombieIndex = 0; aZombieIndex < MAX_ZOMBIES_IN_WAVE; aZombieIndex++)
 			{
-				aZombieTypeCount[aZombieType] = 1;  // 蹦极僵尸和雪橇僵尸至多仅允许有 1 只预览僵尸
+				ZombieType aZombieType = mBoard->mZombiesInWave[aWave][aZombieIndex];
+				if (aZombieType == ZombieType::ZOMBIE_INVALID)
+				{
+					break;
+				}
+
+				// aZombieValueTotal += GetZombieDefinition(aZombieType).mZombieValue;
+				// (void)aZombieValueTotal; // Unused
+
+				if (aZombieType == ZombieType::ZOMBIE_FLAG)
+				{
+					continue;
+				}
+				if (aZombieType == ZombieType::ZOMBIE_YETI && !mApp->IsStormyNightLevel())
+				{
+					continue;
+				}
+				if (aZombieType == ZombieType::ZOMBIE_BOBSLED && mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_BOBSLED_BONANZA)
+				{
+					continue;
+				}
+
+				PVZP_ASSERT(aZombieType >= 0 && aZombieType < ZombieType::NUM_ZOMBIE_TYPES);
+
+				++aZombieTypeCount[aZombieType];
+				++aTotalZombieCount;
+				if (aZombieType == ZombieType::ZOMBIE_BUNGEE || aZombieType == ZombieType::ZOMBIE_BOBSLED)
+				{
+					aZombieTypeCount[aZombieType] = 1;  // 蹦极僵尸和雪橇僵尸至多仅允许有 1 只预览僵尸
+				}
 			}
 		}
 	}
