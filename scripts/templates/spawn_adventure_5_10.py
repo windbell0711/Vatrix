@@ -4,8 +4,8 @@ Copy this file to scripts/spawn_adventure_5_10.py to take control. While the
 player file is absent, scripts/answers/spawn_adventure_5_10.py is used.
 
 Rows, columns and waves are 1-based. Zombie types use zt.*; plant and
-seed-bank types use pt.*. Use _vx.rand / _vx.rand_range for random choices so
-a fixed game seed stays reproducible.
+seed-bank types use pt.*. Use vx.random() / vx.randint() / vx.choice() etc. for
+random choices so a fixed game seed stays reproducible.
 
 Arguments:
     ctx         current game snapshot (level, grid size, zombies, plants)
@@ -16,8 +16,6 @@ Arguments:
     row_allowed row_allowed[r - 1] lists the types allowed on row r
     seed_bank   seed types in the conveyor/seed bank
 """
-
-import _vx  # type: ignore
 
 from vx import *
 

@@ -55,6 +55,8 @@
 
 动作类接口行列从 1 开始数；查询返回冻结 dataclass 快照（`typ` 为类型号），僵尸/植物/卡片/罐子对象分别提供 `rmv()`、`plc(row, col)` 等方法。快照默认不可修改，避免脚本污染游戏状态。
 
+随机数使用 `vx.random()`、`vx.randint()`、`vx.randrange()`、`vx.choice()`、`vx.choices()`、`vx.shuffle()`、`vx.sample()`、`vx.uniform()`、`vx.getrandbits()`；参数签名与 Python `random` 模块一致，底层走游戏 RNG，固定种子下可复现。
+
 ### 第三方库（userlibs）
 
 游戏根目录下的 `userlibs/`（自动创建）会加入 Python 搜索路径：可放入与内置 Python 3.12 兼容的纯 Python 包或 `.pyd` 扩展，`import` 后即可在关卡脚本中使用。系统模块不做沙箱限制，风险自担。

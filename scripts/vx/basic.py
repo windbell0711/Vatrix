@@ -1,6 +1,7 @@
 import _vx  # type: ignore
 from dataclasses import dataclass
-from typing import Literal, Optional
+from typing import Literal, Optional, Protocol
+from collections.abc import Sequence
 
 
 # ===== dataclasses =====
@@ -87,6 +88,17 @@ class Ctx:
     graves: list[Grave]
 
 
+class HasGrid(Protocol):
+    @property
+    def id(self) -> int: ...
+
+    @property
+    def row(self) -> int: ...
+
+    @property
+    def col(self) -> int: ...
+
+
 # ===== get snapshot functions =====
 
 def get_zombies() -> list[Zombie]:
@@ -156,6 +168,12 @@ def make_ctx(raw: dict) -> Ctx:
         plants=plants,
         graves=graves,
     )
+
+def get_at[T: HasGrid](lst: Sequence[T], row: int, col: int) -> Optional[T]:
+    for i in lst:
+        if i.row == row and i.col == col:
+            return i
+    return None
 
 
 # ===== time control =====

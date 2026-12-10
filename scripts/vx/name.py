@@ -189,3 +189,8 @@ class vc:  # vase content types
     sun25 = -25  # 25 sun
     sun50 = -50  # 50 sun
     sun75 = -75  # 75 sun
+
+
+plants_pea = (pt.pea, pt.sno, pt.rep, pt.thr, pt.gat, pt.spl)
+plants_shroom = (pt.puf, pt.ssh, pt.fum, pt.gra, pt.hyp, pt.sca, pt.ice, pt.doo, pt.sea, pt.mag, pt.glo)
+plants_bullet = (pt.puf, pt.fum, pt.sca, pt.sea, pt.cac, pt.sta, pt.cab, pt.ker, pt.mel, pt.glo, pt.cat, pt.win, *plants_pea)

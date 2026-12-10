@@ -67,7 +67,7 @@ constexpr const int ZOMBIE_COUNTDOWN_BEFORE_FLAG = 4500;
 constexpr const int ZOMBIE_COUNTDOWN_BEFORE_REPICK = 5499;
 constexpr const int ZOMBIE_COUNTDOWN_MIN = 400;
 // vx: 6-10 fixed gap between normal waves in ticks (100 ticks = 1 second; flag waves add the vanilla pause)
-constexpr const int VX_GRAVE_LEVEL_WAVE_INTERVAL = 1600;
+constexpr const int VX_GRAVE_LEVEL_WAVE_INTERVAL = 1800;
 constexpr const int SUN_COUNTDOWN = 425;
 constexpr const int SUN_COUNTDOWN_RANGE = 275;
 constexpr const int SUN_COUNTDOWN_MAX = 950;
@@ -1461,7 +1461,7 @@ void Board::InitZombieWaves()
 	}
 	else if (IsVxGraveOnlyLevel())
 	{
-		// vx: 6-10 starts its fixed 8-second wave timer with the level
+		// vx: 6-10 starts its fixed 18-second wave timer with the level
 		mZombieCountDown = VX_GRAVE_LEVEL_WAVE_INTERVAL;
 	}
 	else
@@ -6075,7 +6075,7 @@ void Board::UpdateZombieSpawning()
 
 		if (IsVxGraveOnlyLevel())
 		{
-			// vx: 6-10 resets to the fixed 8-second gap after every wave
+			// vx: 6-10 resets to the fixed 18-second gap after every wave
 			mZombieHealthToNextWave = 0;
 			mZombieCountDown = VX_GRAVE_LEVEL_WAVE_INTERVAL;
 		}

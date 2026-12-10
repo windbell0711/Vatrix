@@ -4,8 +4,8 @@ Copy this file to scripts/spawn_adventure_6_10.py to take control. While the
 player file is absent, scripts/answers/spawn_adventure_6_10.py is used.
 
 Rows, columns and waves are 1-based. Zombie types use zt.*; plant types use
-pt.*. Use _vx.rand / _vx.rand_range for random choices so a fixed game seed
-stays reproducible.
+pt.*. Use vx.random() / vx.randint() / vx.choice() etc. for random choices so
+a fixed game seed stays reproducible.
 
 wave_pick is called once per wave, right before the wave rises. Return the
 whole wave as a list of (zombie type, row, column) tuples, where row/column
@@ -22,8 +22,6 @@ Arguments:
     is_flag_wave   whether this is a flag wave
     is_final_wave  whether this is the last wave
 """
-
-import _vx  # type: ignore
 
 from vx import *
 
@@ -46,7 +44,7 @@ def wave_pick(ctx, wave, wave_count, points, pool, costs, is_flag_wave, is_final
         options = [typ for typ in pool if typ != zt.flg and costs[typ] <= budget]
         if not options:
             break
-        typ = options[_vx.rand_range(0, len(options) - 1)]
+        typ = choice(options)
         plan.append((typ, grave.row, grave.col))
         budget -= costs[typ]
 

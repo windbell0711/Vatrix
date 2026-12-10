@@ -10,10 +10,9 @@ identify a ready gravestone. Returning None or an empty list leaves the wave
 empty.
 """
 
-import _vx  # type: ignore
-
-from vx.basic import Ctx
-from vx.name import zt
+from vx.basic import *
+from vx.name import pt, zt, plants_bullet
+import vx.rng as rng
 
 
 def wave_pick(
@@ -33,22 +32,95 @@ def wave_pick(
     if not graves:
         return None
 
+    by_row: dict[int, list[Grave]] = {}
+    for g in graves:
+        by_row.setdefault(g.row, []).append(g)
+    left_graves = {r: gs[0] for r, gs in by_row.items()}
+
     plan: list[tuple[int, int, int]] = []
+    used: set[tuple[int, int]] = set()
     budget = points
 
-    if is_flag_wave and zt.flg in costs and costs[zt.flg] <= budget:
-        grave = graves.pop(0)
-        plan.append((zt.flg, grave.row, grave.col))
-        budget -= costs[zt.flg]
+    def rise(zom_typ: int | list[int], grave: Grave) -> bool:
+        def _rise(t: int) -> bool:
+            nonlocal budget
+            cell = (grave.row, grave.col)
+            if t not in costs or costs[t] > budget or cell in used:
+                return False
+            plan.append((t, grave.row, grave.col))
+            used.add(cell)
+            budget -= costs[t]
+            return True
 
-    for grave in graves:
-        options = [typ for typ in pool if typ != zt.flg and costs[typ] <= budget]
-        if not options:
-            break
-        best_cost = max(costs[typ] for typ in options)
-        best = [typ for typ in options if costs[typ] == best_cost]
-        typ = best[_vx.rand_range(0, len(best) - 1)] if len(best) > 1 else best[0]
-        plan.append((typ, grave.row, grave.col))
-        budget -= costs[typ]
+        if isinstance(zom_typ, int):
+            return _rise(zom_typ)
+        for t in rng.sample(zom_typ, len(zom_typ)):
+            if _rise(t):
+                return True
+        return False
+
+    # Flag waves: place the flag first on a grave the row strategy will not use.
+    if is_flag_wave and zt.flg in costs and costs[zt.flg] <= budget:
+        flag_grave = next(
+            (g for g in reversed(graves) if left_graves.get(g.row) is not g),
+            graves[-1],
+        )
+        rise(zt.flg, flag_grave)
+
+    row_scores = [rng.uniform(-0.1, 0.1) for _ in range(ctx.row_count)]
+
+    def add_score(row: int, value: float) -> None:
+        if 1 <= row <= ctx.row_count:
+            row_scores[row - 1] += value
+
+    for z in ctx.zombies:
+        add_score(z.row, z.hp / 100)
+    for g in left_graves.values():
+        add_score(g.row, g.col)
+    for p in ctx.plants:
+        if p.typ in (pt.sta, pt.thr, pt.cat, pt.glo, pt.pao):
+            add_score(p.row, -5)
+        elif p.typ in plants_bullet:
+            add_score(p.row, 3)
+        else:
+            add_score(p.row, 1)
+
+    # Lowest-threat row first; every row is visited exactly once.
+    row_order = sorted(range(ctx.row_count), key=lambda i: row_scores[i])
+    for r in (i + 1 for i in row_order):
+        left_grave = left_graves.get(r)
+        if left_grave is None:
+            continue
+
+        ps1 = [p for p in ctx.plants if p.row == r and p.col == left_grave.col - 1]
+        ps2 = [p for p in ctx.plants if p.row == r and p.col == left_grave.col - 2]
+        ps12 = ps1 + ps2
+        ps = [p for p in ctx.plants if p.row == r]
+        zs = [z for z in ctx.zombies if z.row == r]
+
+        if any(p.typ in (pt.nut, pt.tll) for p in ps12):
+            if rise(zt.lad, left_grave):
+                continue
+        if any(p.typ in (pt.min, pt.cho, pt.squ) for p in ps12):
+            if rise(zt.con, left_grave):
+                continue
+        if any(p.typ in (pt.pum, pt.spi, pt.spr) for p in ps12):
+            if rise(zt.jac, left_grave):
+                continue
+        if zs and sum(z.hp for z in zs) > 300:
+            if rise([zt.dan, zt.jac, zt.pol], left_grave):
+                continue
+        if not any(p.typ == pt.fum for p in ps):
+            if rise(zt.dor, left_grave):
+                continue
+        rise([zt.bkt, zt.con, zt.pol, zt.zom], left_grave)
+
+    # Spend the remaining budget on normal zombies.
+    normal_cost = costs.get(zt.zom)
+    if normal_cost is not None:
+        for grave in graves:
+            if normal_cost > budget:
+                break
+            rise(zt.zom, grave)
 
     return plan or None
