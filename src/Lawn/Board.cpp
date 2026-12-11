@@ -67,7 +67,12 @@ constexpr const int ZOMBIE_COUNTDOWN_BEFORE_FLAG = 4500;
 constexpr const int ZOMBIE_COUNTDOWN_BEFORE_REPICK = 5499;
 constexpr const int ZOMBIE_COUNTDOWN_MIN = 400;
 // vx: 6-10 fixed gap between normal waves in ticks (100 ticks = 1 second; flag waves add the vanilla pause)
-constexpr const int VX_GRAVE_LEVEL_WAVE_INTERVAL = 1800;
+constexpr const int VX_GRAVE_LEVEL_WAVE_INTERVAL = 1600;
+// vx: 6-10 reinforcement gravestones: one every three waves from wave 10, never in 1-based columns 1-2
+constexpr const int VX_GRAVE_REINFORCEMENT_START_WAVE = 10;
+constexpr const int VX_GRAVE_REINFORCEMENT_INTERVAL = 3;
+constexpr const int VX_GRAVE_REINFORCEMENT_COUNT = 1;
+constexpr const int VX_GRAVE_REINFORCEMENT_MIN_GRID_X = 2;
 constexpr const int SUN_COUNTDOWN = 425;
 constexpr const int SUN_COUNTDOWN_RANGE = 275;
 constexpr const int SUN_COUNTDOWN_MAX = 950;
@@ -650,6 +655,52 @@ void Board::AddGraveStones(int theGridX, int theCount, MTRand& theLevelRNG)
 	}
 }
 
+// vx: 6-10 periodic gravestone reinforcements; plants in the chosen cells are destroyed
+void Board::VxAddRandomGraveStones(int theCount)
+{
+	if (theCount <= 0)
+		return;
+	// vx: a stone added while grave rising is disabled would never become ready
+	if (!mEnableGraveStones)
+		return;
+
+	struct GraveCell
+	{
+		int mGridX;
+		int mGridY;
+	};
+
+	std::vector<GraveCell> aCells;
+	for (int aGridX = VX_GRAVE_REINFORCEMENT_MIN_GRID_X; aGridX < MAX_GRID_SIZE_X; aGridX++)
+	{
+		for (int aGridY = 0; aGridY < MAX_GRID_SIZE_Y; aGridY++)
+		{
+			if (CanAddGraveStoneAt(aGridX, aGridY))
+				aCells.push_back({ aGridX, aGridY });
+		}
+	}
+
+	for (int i = 0; i < theCount && !aCells.empty(); i++)
+	{
+		int aPick = Rand(static_cast<int>(aCells.size()));
+		GraveCell aCell = aCells[aPick];
+		aCells[aPick] = aCells.back();
+		aCells.pop_back();
+
+		for (Plant* aPlant : mPlants)
+		{
+			if (aPlant->mDead || !aPlant->IsOnBoard())
+				continue;
+			if (aPlant->mPlantCol == aCell.mGridX && aPlant->mRow == aCell.mGridY)
+				aPlant->Die();
+		}
+
+		GridItem* aGraveStone = AddAGraveStone(aCell.mGridX, aCell.mGridY);
+		if (aGraveStone)
+			aGraveStone->AddGraveStoneParticles();
+	}
+}
+
 int Board::GetNumWavesPerFlag()
 {
 	return (mApp->IsFirstTimeAdventureMode() && mNumWaves < 10) ? mNumWaves : 10;
@@ -795,8 +846,9 @@ void Board::PickZombieWaves()
 				aPoints = aWave / 3 + 1;
 			if (aIsFlagWave)
 				aPoints = static_cast<int>(aPoints * 2.5f);
+			// vx: deferred world 6-10 plans use 2x zombie points
 			if (mLevel == 60)
-				aPoints *= 3;
+				aPoints *= 2;
 
 			std::vector<VxSpawnScript::WaveZombiePlan> aPlan;
 			if (VxSpawnScript::PickWavePlan(this, aWave, aPoints, aPlan))
@@ -883,9 +935,9 @@ void Board::PickZombieWaves()
 		{
 			aZombiePoints *= 5;
 		}
-		else if (mLevel == 60) // vx: world 6-10 3x zombie points
+		else if (mLevel == 60) // vx: world 6-10 2x zombie points
 		{
-			aZombiePoints *= 3;
+			aZombiePoints *= 2;
 		}
 		else if (mApp->IsShovelLevel() || mApp->IsBungeeBlitzLevel() || mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_PORTAL_COMBAT || mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_INVISIGHOUL)
 		{
@@ -1461,7 +1513,7 @@ void Board::InitZombieWaves()
 	}
 	else if (IsVxGraveOnlyLevel())
 	{
-		// vx: 6-10 starts its fixed 18-second wave timer with the level
+		// vx: 6-10 starts its fixed 16-second wave timer with the level
 		mZombieCountDown = VX_GRAVE_LEVEL_WAVE_INTERVAL;
 	}
 	else
@@ -1633,7 +1685,7 @@ void Board::InitLevel()
 	else if (mApp->IsAdventureMode() && mLevel == 60)
 	{
 		// vx: 6-10 starts with extra sun
-		mSunMoney = 200;
+		mSunMoney = 250;
 	}
 	else
 	{
@@ -5572,6 +5624,12 @@ int Board::TotalZombiesHealthInWave(int theWaveIndex)
 void Board::SpawnZombieWave()
 {
 	mChallenge->SpawnZombieWave();
+	// vx: 6-10 adds one random gravestone every three waves, starting at wave 10
+	int aWaveNumber = mCurrentWave + 1;
+	if (IsVxGraveOnlyLevel() && mCurrentWave < mNumWaves &&
+		aWaveNumber >= VX_GRAVE_REINFORCEMENT_START_WAVE &&
+		(aWaveNumber - VX_GRAVE_REINFORCEMENT_START_WAVE) % VX_GRAVE_REINFORCEMENT_INTERVAL == 0)
+		VxAddRandomGraveStones(VX_GRAVE_REINFORCEMENT_COUNT);
 	// vx: compose this wave now so Python sees the live board
 	if (IsWaveCompositionDeferred() && mCurrentWave >= 0 && mCurrentWave < mNumWaves)
 		PickZombieWave(mCurrentWave);
@@ -6051,14 +6109,14 @@ void Board::UpdateZombieSpawning()
 		return;
 	}
 
-	// vx: 6-10 keeps a fixed 8-second gap between normal waves, so no health-based early waves
+	// vx: 6-10 keeps a fixed 16-second gap between normal waves, so no health-based early waves
 	if (!IsVxGraveOnlyLevel() && mZombieCountDown > 200 && mZombieCountDownStart - mZombieCountDown > 400 && TotalZombiesHealthInWave(mCurrentWave - 1) <= mZombieHealthToNextWave)
 	{
 		mZombieCountDown = 200;
 	}
 	if (mZombieCountDown == 5)
 	{
-		// vx: 6-10 keeps the vanilla flag-wave pause; normal gaps stay fixed at 8 seconds
+		// vx: 6-10 keeps the vanilla flag-wave pause; normal gaps stay fixed at 16 seconds
 		if (IsFlagWave(mCurrentWave))
 		{
 			ClearAdviceImmediately();
@@ -6075,7 +6133,7 @@ void Board::UpdateZombieSpawning()
 
 		if (IsVxGraveOnlyLevel())
 		{
-			// vx: 6-10 resets to the fixed 18-second gap after every wave
+			// vx: 6-10 resets to the fixed 16-second gap after every wave
 			mZombieHealthToNextWave = 0;
 			mZombieCountDown = VX_GRAVE_LEVEL_WAVE_INTERVAL;
 		}

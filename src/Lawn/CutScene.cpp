@@ -544,6 +544,11 @@ void CutScene::PlaceStreetZombies()
 			{
 				continue;
 			}
+			// vx: the yeti cameo is never previewed outside stormy night (same rule as below)
+			if (aZombieType == ZombieType::ZOMBIE_YETI && !mApp->IsStormyNightLevel())
+			{
+				continue;
+			}
 
 			PVZP_ASSERT(aZombieType >= 0 && aZombieType < ZombieType::NUM_ZOMBIE_TYPES);
 			++aZombieTypeCount[aZombieType];

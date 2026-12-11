@@ -20,8 +20,7 @@
 [CRAZY_DAVE_9203] ... to gain knowlege...
 [CRAZY_DAVE_9204] ... faster.
 
-[CRAZY_DAVE_9950] zhe guan hai mei zuo hao
-[CRAZY_DAVE_9951] ctrl + d
+[CRAZY_DAVE_9950] Mind the graves.
 
 [ADVICE_6_1_START] You're now at the Vatrix console. Try Clicking 'Open'.
 [ADVICE_6_1_DESTROY_POT] Don't break the vases yourself! Click 'Reset'.

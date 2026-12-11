@@ -296,6 +296,7 @@ public:
 	bool							IsWaveCompositionDeferred(); // vx: Python wave plans are built at spawn time
 	void							VxSpawnWaveZombiesFromGraves(); // vx: 6-10 zombies rise from gravestones
 	void							VxUpdateGraveOnlyLevelEnd(); // vx: 6-10 early win once the gravestones are cleared
+	void							VxAddRandomGraveStones(int theCount); // vx: 6-10 periodic gravestone reinforcements
 	void							StartLevel();
 	Plant*							AddPlant(int theGridX, int theGridY, SeedType theSeedType, SeedType theImitaterType = SeedType::SEED_NONE);
 	Projectile*						AddProjectile(int theX, int theY, int theRenderOrder, int theRow, ProjectileType theProjectileType);

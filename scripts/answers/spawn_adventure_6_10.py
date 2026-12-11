@@ -41,7 +41,10 @@ def wave_pick(
     used: set[tuple[int, int]] = set()
     budget = points
 
-    def rise(zom_typ: int | list[int], grave: Grave) -> bool:
+    def rise(zom_typ: int | list[int], grave: Grave | None) -> bool:
+        if not grave:
+            return False
+
         def _rise(t: int) -> bool:
             nonlocal budget
             cell = (grave.row, grave.col)
@@ -115,12 +118,12 @@ def wave_pick(
                 continue
         rise([zt.bkt, zt.con, zt.pol, zt.zom], left_grave)
 
-    # Spend the remaining budget on normal zombies.
+    # Spend the remaining budget.
     normal_cost = costs.get(zt.zom)
     if normal_cost is not None:
         for grave in graves:
             if normal_cost > budget:
                 break
-            rise(zt.zom, grave)
+            rise([zt.zom, zt.con, zt.pol], grave)
 
     return plan or None
