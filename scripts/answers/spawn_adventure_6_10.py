@@ -77,12 +77,16 @@ def wave_pick(
             row_scores[row - 1] += value
 
     for z in ctx.zombies:
-        add_score(z.row, z.hp / 100)
+        add_score(z.row, -z.hp / 100)
     for g in left_graves.values():
         add_score(g.row, g.col)
     for p in ctx.plants:
         if p.typ in (pt.sta, pt.thr, pt.cat, pt.glo, pt.pao):
-            add_score(p.row, -5)
+            add_score(p.row-1, 5)
+            add_score(p.row,  -2)
+            add_score(p.row+1, 5)
+        elif p.typ in (pt.puf, pt.sca):
+            add_score(p.row, 1.5)
         elif p.typ in plants_bullet:
             add_score(p.row, 3)
         else:
@@ -95,12 +99,28 @@ def wave_pick(
         if left_grave is None:
             continue
 
+        snd_left_grave = None
+        for g in graves:
+            if g.col > left_grave.col and g.row == r:
+                if not snd_left_grave or snd_left_grave.col > snd_left_grave.col:
+                    snd_left_grave = g
+
         ps1 = [p for p in ctx.plants if p.row == r and p.col == left_grave.col - 1]
         ps2 = [p for p in ctx.plants if p.row == r and p.col == left_grave.col - 2]
         ps12 = ps1 + ps2
         ps = [p for p in ctx.plants if p.row == r]
         zs = [z for z in ctx.zombies if z.row == r]
 
+        # Special handling for garlic 1
+        for pl in ps:
+            if pl.typ == pt.gar:
+                if any(p.typ in (pt.nut, pt.tll) and p.col > pl.col for p in ps):
+                    if rise(zt.lad, left_grave) or rise(zt.jac, snd_left_grave):
+                        continue
+                else:
+                    rise(zt.jac, snd_left_grave)
+
+        # tactics
         if any(p.typ in (pt.nut, pt.tll) for p in ps12):
             if rise(zt.lad, left_grave):
                 continue
@@ -113,17 +133,21 @@ def wave_pick(
         if zs and sum(z.hp for z in zs) > 300:
             if rise([zt.dan, zt.jac, zt.pol], left_grave):
                 continue
-        if not any(p.typ == pt.fum for p in ps):
+        if not any(p.typ == pt.fum for p in ps) and not any(p.typ == pt.glo for p in ctx.plants if r-1 <= p.row <= r+1):
             if rise(zt.dor, left_grave):
                 continue
         rise([zt.bkt, zt.con, zt.pol, zt.zom], left_grave)
 
+    # Special handling for garlic 2
+    if any(pl.typ == pt.gar for pl in ctx.plants):
+        for p in ctx.plants:
+            if p.typ == pt.mag:
+                rise(zt.dor, left_graves[p.row])
+
     # Spend the remaining budget.
-    normal_cost = costs.get(zt.zom)
-    if normal_cost is not None:
-        for grave in graves:
-            if normal_cost > budget:
-                break
-            rise([zt.zom, zt.con, zt.pol], grave)
+    for grave in graves:
+        if costs[zt.zom] > budget:
+            break
+        rise(list(costs.keys()), grave)
 
     return plan or None
